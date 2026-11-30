@@ -4,15 +4,14 @@ DROP TABLE IF EXISTS memberships;
 DROP TABLE IF EXISTS clubs;
 DROP TABLE IF EXISTS users;
 
+-- removed date_of_birth and government_id from users table
 CREATE TABLE users (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     username TEXT UNIQUE NOT NULL,
     password_hash TEXT NOT NULL,
     role TEXT NOT NULL CHECK (role IN ('student', 'officer', 'admin')),
     display_name TEXT NOT NULL,
-    email TEXT NOT NULL,
-    date_of_birth TEXT,
-    government_id TEXT
+    email TEXT NOT NULL
 );
 
 CREATE TABLE clubs (
