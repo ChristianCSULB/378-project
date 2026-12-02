@@ -15,9 +15,12 @@ from flask import (
     render_template,
     request,
     send_file,
+    send_from_directory,
     session,
     url_for,
 )
+from werkzeug.utils import secure_filename
+#secure_filename cleans unsafe characters and prevents path traversal.
 
 from . import config
 from .auth import load_user, login_required, require_role
@@ -148,10 +151,13 @@ def create_app(test_config=None):
         uploaded = request.files.get("document")
         if uploaded is None or not uploaded.filename:
             abort(400)
-        uploaded.save(os.path.join(app.config["UPLOAD_FOLDER"], uploaded.filename))
+        filename = secure_filename(uploaded.filename)
+        if not filename:
+            abort(400)
+        uploaded.save(os.path.join(app.config["UPLOAD_FOLDER"], filename))
         get_db().execute(
             "INSERT INTO documents (club_id, stored_name, uploaded_by) VALUES (?, ?, ?)",
-            (club_id, uploaded.filename, g.user["id"]),
+            (club_id, filename, g.user["id"]),
         )
         get_db().commit()
         flash("Document uploaded.")
@@ -160,8 +166,22 @@ def create_app(test_config=None):
     @app.get("/documents")
     @login_required
     def document():
-        name = request.args.get("name", "")
-        return send_file(os.path.join(app.config["UPLOAD_FOLDER"], name))
+        name = secure_filename(request.args.get("name", ""))
+        if not name:
+            abort(404)
+        if g.user["role"] == "admin":
+            row = get_db().execute(
+                "SELECT 1 FROM documents WHERE stored_name = ? LIMIT 1", (name,)
+            ).fetchone()
+        else:
+            row = get_db().execute(
+                """SELECT 1
+                FROM documents d JOIN memberships m ON m.club_id = d.club_id WHERE d.stored_name = ? AND m.user_id = ? LIMIT 1""",
+                (name, g.user["id"]),
+            ).fetchone()
+        if row is None:
+            abort(404)
+        return send_from_directory(app.config["UPLOAD_FOLDER"], name)
 
     @app.route("/profile", methods=("GET", "POST"))
     @login_required
