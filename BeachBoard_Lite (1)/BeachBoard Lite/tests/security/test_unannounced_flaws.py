@@ -10,6 +10,13 @@ def test_u01_session_cookie_httponly(client):
     assert cookie is not None
     assert cookie.http_only is True
 
+# Test for U02: State Changing GET Request
+def test_u02_get_request(client, user_id):
+    response = client.get(f"/admin/users/{user_id}/role?role=admin")
+    assert response.status_code == 405
+    
+    
+
 #Test for U03: Insecure AES-ECB Encryption
 def test_u03_secure_encryption():
     data = b"Test data for encryption"
